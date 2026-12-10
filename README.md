@@ -38,6 +38,35 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Or open the folder in Android Studio.
 
+## Releases (GitHub Actions)
+
+`.github/workflows/build.yml` runs the tests and builds a signed, minified release APK on every push to `main` (kept as a workflow artifact for 14 days). Pushing a `v*` tag also publishes the APK as a GitHub Release:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+Every release has to be signed with the same key, or Android refuses to install it over the last one. Create the keystore once, on your own machine:
+
+```bash
+keytool -genkeypair -keystore sony-photo-transfer.p12 -storetype PKCS12 \
+  -alias release -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=sony-photo-transfer"
+base64 -w0 sony-photo-transfer.p12 > keystore.b64
+```
+
+Add these repository secrets (Settings › Secrets and variables › Actions):
+
+| Secret | Value |
+| --- | --- |
+| `SIGNING_KEYSTORE_BASE64` | contents of `keystore.b64` |
+| `SIGNING_KEYSTORE_PASSWORD` | the keystore password |
+| `SIGNING_KEY_ALIAS` | `release` |
+| `SIGNING_KEY_PASSWORD` | same as the keystore password (PKCS12 uses one password) |
+
+Back up the `.p12` and its password somewhere safe, then delete `keystore.b64`. If you lose the key, you'll have to uninstall the app (and lose its saved settings) to install a build signed with a new one.
+
+To sign a local release build, export `SIGNING_KEYSTORE_PATH` plus the three password/alias variables above and run `./gradlew assembleRelease`.
+
 ## Unverified so far
 
 The code builds and the unit tests pass, but it hasn't been run against a real a6400 yet. The test fixtures are hand-written from the DLNA spec, not captured from the camera.
