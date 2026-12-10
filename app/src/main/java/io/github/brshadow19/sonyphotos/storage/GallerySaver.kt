@@ -61,6 +61,19 @@ class GallerySaver(private val resolver: ContentResolver) {
         }
     }
 
+    /** Writes a text report to Downloads/ so it can be shared after disconnecting. */
+    suspend fun saveReport(name: String, text: String): Uri = withContext(Dispatchers.IO) {
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+            put(MediaStore.Downloads.RELATIVE_PATH, "Download/sony-photo-transfer")
+        }
+        val uri = resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
+            ?: error("MediaStore refused to create $name")
+        resolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
+        uri
+    }
+
     private fun parseDateMillis(date: String?): Long? {
         if (date.isNullOrBlank()) return null
         return runCatching { OffsetDateTime.parse(date).toInstant().toEpochMilli() }.getOrNull()

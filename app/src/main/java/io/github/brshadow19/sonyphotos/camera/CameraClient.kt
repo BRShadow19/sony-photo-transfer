@@ -28,10 +28,24 @@ class CameraClient(
     private val base = "http://$host:$port"
 
     suspend fun deviceName(): String? = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url("$base/DmsDescPush.xml").get().build()
+        DidlParser.parseDeviceName(getText("/DmsDescPush.xml"))
+    }
+
+    /** GET a path on the camera's server and return the body. */
+    fun getText(path: String): String {
+        val req = Request.Builder().url(base + path).get().build()
         http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw CameraException("Camera answered HTTP ${resp.code} for its description")
-            DidlParser.parseDeviceName(resp.body.string())
+            if (!resp.isSuccessful) throw CameraException("Camera answered HTTP ${resp.code} for $path")
+            return resp.body.string()
+        }
+    }
+
+    /** GET an absolute URL and return the bytes (small files only). */
+    fun getBytes(url: String): ByteArray {
+        val req = Request.Builder().url(url).get().build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw CameraException("HTTP ${resp.code} for $url")
+            return resp.body.bytes()
         }
     }
 
@@ -66,7 +80,11 @@ class CameraClient(
         return out
     }
 
-    fun browse(objectId: String, startingIndex: Int): BrowseResult {
+    fun browse(objectId: String, startingIndex: Int): BrowseResult =
+        DidlParser.parseBrowseResponse(browseRaw(objectId, startingIndex))
+
+    /** The camera's raw SOAP reply, for diagnostics. */
+    fun browseRaw(objectId: String, startingIndex: Int, count: Int = PAGE_SIZE): String {
         val body = """<?xml version="1.0"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
 <s:Body>
@@ -75,17 +93,16 @@ class CameraClient(
 <BrowseFlag>BrowseDirectChildren</BrowseFlag>
 <Filter>*</Filter>
 <StartingIndex>$startingIndex</StartingIndex>
-<RequestedCount>$PAGE_SIZE</RequestedCount>
+<RequestedCount>$count</RequestedCount>
 <SortCriteria></SortCriteria>
 </u:Browse>
 </s:Body>
 </s:Envelope>"""
-        val xml = soap(
+        return soap(
             path = "/upnp/control/ContentDirectory",
             action = "urn:schemas-upnp-org:service:ContentDirectory:1#Browse",
             body = body,
         )
-        return DidlParser.parseBrowseResponse(xml)
     }
 
     /** Shows "Transferring" on the camera. Only meaningful in push mode; failures are ignored. */

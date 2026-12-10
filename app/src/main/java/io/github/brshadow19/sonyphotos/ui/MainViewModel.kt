@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.brshadow19.sonyphotos.camera.CameraClient
 import io.github.brshadow19.sonyphotos.camera.CameraPhoto
+import io.github.brshadow19.sonyphotos.camera.Diagnostics
 import io.github.brshadow19.sonyphotos.net.CameraNetwork
 import io.github.brshadow19.sonyphotos.storage.GallerySaver
 import kotlinx.coroutines.Job
@@ -36,6 +37,7 @@ data class UiState(
     val savedNames: Set<String> = emptySet(),
     val transfer: TransferProgress? = null,
     val message: String? = null,
+    val diagnosticsRunning: Boolean = false,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -51,6 +53,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .build()
 
     private var client: CameraClient? = null
+    private var cameraHost: String? = null
     private var transferJob: Job? = null
 
     private val _state = MutableStateFlow(
@@ -84,6 +87,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             client = c
+            cameraHost = link.cameraHost
             c.transferStart()
             _state.update { it.copy(connection = Connection.Connected(name ?: "Sony camera")) }
             refresh()
@@ -144,6 +148,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (failures.isNotEmpty()) append("\n" + failures.joinToString("\n"))
             }
             _state.update { it.copy(transfer = null, message = msg) }
+        }
+    }
+
+    /** Dumps real camera responses to Download/sony-photo-transfer/ for debugging. */
+    fun runDiagnostics() {
+        val c = client ?: return
+        val host = cameraHost ?: return
+        if (_state.value.diagnosticsRunning) return
+        viewModelScope.launch {
+            _state.update { it.copy(diagnosticsRunning = true) }
+            val msg = runCatching {
+                val report = Diagnostics.run(c, host)
+                val name = "diagnostics-${System.currentTimeMillis() / 1000}.txt"
+                saver.saveReport(name, report)
+                "Report saved to Download/sony-photo-transfer/$name"
+            }.getOrElse { "Diagnostics failed: ${it.message}" }
+            _state.update { it.copy(diagnosticsRunning = false, message = msg) }
         }
     }
 

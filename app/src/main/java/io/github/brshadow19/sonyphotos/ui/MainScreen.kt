@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
@@ -177,6 +178,13 @@ private fun GalleryScreen(cameraName: String, state: UiState, vm: MainViewModel,
                 actions = {
                     if (state.selected.isNotEmpty() && state.transfer == null) {
                         IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, "Clear selection") }
+                    }
+                    if (state.diagnosticsRunning) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        IconButton(onClick = vm::runDiagnostics, enabled = state.transfer == null) {
+                            Icon(Icons.Default.BugReport, "Save diagnostics report")
+                        }
                     }
                     IconButton(onClick = vm::refresh, enabled = state.transfer == null) {
                         Icon(Icons.Default.Refresh, "Refresh")

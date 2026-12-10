@@ -14,8 +14,8 @@ android {
         // Galaxy Z Fold 7 ships Android 16; 33 keeps the Wi-Fi/permission code simple.
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     buildTypes {
