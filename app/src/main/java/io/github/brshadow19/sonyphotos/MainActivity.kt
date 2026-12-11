@@ -47,14 +47,39 @@ class MainActivity : ComponentActivity() {
 
     /** Runs on a binder thread. */
     private fun onTag(tag: Tag) {
-        val message = Ndef.get(tag)?.cachedNdefMessage
-        val record = message?.records?.firstOrNull {
+        val ndef = Ndef.get(tag)
+        val record = ndef?.cachedNdefMessage?.records?.firstOrNull {
             it.tnf == NdefRecord.TNF_MIME_MEDIA && String(it.type, Charsets.US_ASCII) == SonyNfc.MIME_TYPE
         }
         val creds = record?.payload?.let(SonyNfc::parse)
-        runOnUiThread {
-            if (creds != null) vm.onNfcCredentials(creds.ssid, creds.password)
-            else vm.onUnknownTag()
+        if (creds == null) {
+            runOnUiThread { vm.onUnknownTag() }
+            return
+        }
+        runOnUiThread { vm.onNfcTagHeld() }
+        // Don't connect while the phone is still on the tag. Connecting pops
+        // Android's Wi-Fi dialog, which pauses this activity and ends reader
+        // mode. If the tag is still in range, Android then reads it again
+        // itself and follows its AAR to Sony's app or the Play Store.
+        Thread {
+            waitForTagRemoval(ndef)
+            runOnUiThread { vm.onNfcCredentials(creds.ssid, creds.password) }
+        }.start()
+    }
+
+    /** Blocks until [ndef] leaves the field, or a timeout passes. */
+    private fun waitForTagRemoval(ndef: Ndef, timeoutMs: Long = 15_000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        try {
+            ndef.connect()
+            while (System.currentTimeMillis() < deadline) {
+                Thread.sleep(200)
+                ndef.ndefMessage // throws once the tag is gone
+            }
+        } catch (_: Exception) {
+            // TagLostException / IOException: tag removed.
+        } finally {
+            runCatching { ndef.close() }
         }
     }
 }

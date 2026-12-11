@@ -72,9 +72,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setNfcAvailable(available: Boolean) = _state.update { it.copy(nfcAvailable = available) }
 
     /** The camera's NFC tag was tapped: fill in its Wi-Fi details and connect. */
-    fun onNfcCredentials(ssid: String, password: String) {
+    fun onNfcTagHeld() {
         if (_state.value.connection !is Connection.Disconnected) return
-        _state.update { it.copy(ssid = ssid, password = password) }
+        _state.update {
+            it.copy(connection = Connection.Connecting("Got the camera's details. Move your phone away from the camera…"))
+        }
+    }
+
+    fun onNfcCredentials(ssid: String, password: String) {
+        val conn = _state.value.connection
+        if (conn is Connection.Connected) return
+        if (conn is Connection.Connecting && !conn.step.startsWith("Got the camera")) return
+        _state.update { it.copy(ssid = ssid, password = password, connection = Connection.Disconnected) }
         connect(useCurrentWifi = false)
     }
 
