@@ -38,6 +38,7 @@ data class UiState(
     val transfer: TransferProgress? = null,
     val message: String? = null,
     val diagnosticsRunning: Boolean = false,
+    val nfcAvailable: Boolean = false,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -68,6 +69,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onPasswordChange(v: String) = _state.update { it.copy(password = v) }
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
+    fun setNfcAvailable(available: Boolean) = _state.update { it.copy(nfcAvailable = available) }
+
+    /** The camera's NFC tag was tapped: fill in its Wi-Fi details and connect. */
+    fun onNfcCredentials(ssid: String, password: String) {
+        if (_state.value.connection !is Connection.Disconnected) return
+        _state.update { it.copy(ssid = ssid, password = password) }
+        connect(useCurrentWifi = false)
+    }
+
+    fun onUnknownTag() {
+        if (_state.value.connection is Connection.Disconnected) {
+            _state.update { it.copy(message = "That tag isn't a Sony camera tag") }
+        }
+    }
+
     /** [useCurrentWifi]: the phone already joined the camera in Wi-Fi settings. */
     fun connect(useCurrentWifi: Boolean) {
         if (_state.value.connection !is Connection.Disconnected) return
@@ -82,10 +98,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.update { it.copy(connection = Connection.Connecting("Talking to camera at ${link.cameraHost}…")) }
             val c = CameraClient(http, link.cameraHost)
-            val name = runCatching { c.deviceName() }.getOrElse {
+            runCatching { c.deviceName() }.getOrElse {
                 fail("Joined Wi-Fi but the camera didn't answer: ${it.message}")
                 return@launch
             }
+            // The DLNA friendlyName is a generic "SonyDigitalMediaServer"; the
+            // SSID ("DIRECT-xxxx:ILCE-6400") carries the model.
+            val name = s.ssid.substringAfter(':', "").ifBlank { null }
             client = c
             cameraHost = link.cameraHost
             c.transferStart()

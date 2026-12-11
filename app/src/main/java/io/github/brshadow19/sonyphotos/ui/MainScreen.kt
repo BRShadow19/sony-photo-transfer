@@ -137,6 +137,14 @@ private fun ConnectScreen(state: UiState, conn: Connection, vm: MainViewModel, m
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (state.nfcAvailable && !busy) {
+                Text(
+                    "Or tap the phone on the camera's N mark while this screen is open. " +
+                        "It fills these in and connects.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             Text(
                 "Saved on this phone, so next time you only tap Connect.",
                 style = MaterialTheme.typography.bodySmall,

@@ -15,8 +15,8 @@ android {
         minSdk = 33
         targetSdk = 36
         // CI sets these from the tag and run number; local builds use the fallbacks.
-        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
-        versionName = System.getenv("VERSION_NAME") ?: "0.1.1"
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 3
+        versionName = System.getenv("VERSION_NAME") ?: "0.3.0"
     }
 
     // Release signing comes from the environment (GitHub Actions secrets, or
